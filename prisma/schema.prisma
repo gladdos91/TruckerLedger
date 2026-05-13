@@ -1,0 +1,236 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum LoadStatus {
+  BOOKED
+  PICKED_UP
+  DELIVERED
+  PAID
+  CANCELLED
+}
+
+enum ExpenseCategory {
+  FUEL
+  DEF
+  TRUCK_PAYMENT
+  TRAILER_PAYMENT
+  INSURANCE
+  REPAIRS
+  MAINTENANCE
+  TIRES
+  OIL_FLUIDS
+  TOLLS
+  SCALES
+  PARKING
+  LODGING
+  MEALS
+  PERMITS
+  IFTA
+  ELD
+  PHONE_INTERNET
+  BUSINESS_SOFTWARE
+  OFFICE_SUPPLIES
+  FACTORING_FEES
+  BROKER_FEES
+  MISCELLANEOUS
+}
+
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  name      String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  company   Company?
+}
+
+model Company {
+  id        String   @id @default(cuid())
+  name      String
+  ownerId   String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  owner     User      @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  trucks    Truck[]
+  trailers  Trailer[]
+  loads     Load[]
+  expenses  Expense[]
+  receipts  Receipt[]
+  fuel      FuelEntry[]
+  def       DefEntry[]
+}
+
+model Truck {
+  id          String   @id @default(cuid())
+  companyId   String
+  unitNumber  String
+  make        String?
+  model       String?
+  year        Int?
+  vin         String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  company     Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  loads       Load[]
+  expenses    Expense[]
+  fuel        FuelEntry[]
+  def         DefEntry[]
+
+  @@unique([companyId, unitNumber])
+}
+
+model Trailer {
+  id          String   @id @default(cuid())
+  companyId   String
+  unitNumber  String
+  type        String?
+  vin         String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  company     Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  loads       Load[]
+
+  @@unique([companyId, unitNumber])
+}
+
+model Load {
+  id             String     @id @default(cuid())
+  companyId      String
+  truckId        String?
+  trailerId      String?
+  loadNumber     String
+  brokerName     String?
+  pickupLocation String
+  deliveryLocation String
+  pickupDate     DateTime
+  deliveryDate   DateTime?
+  rateCents      Int
+  loadedMiles    Int
+  emptyMiles     Int       @default(0)
+  commodity      String?
+  weightLbs      Int?
+  status         LoadStatus @default(BOOKED)
+  paymentDate    DateTime?
+  notes          String?
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime   @updatedAt
+
+  company        Company    @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  truck          Truck?     @relation(fields: [truckId], references: [id])
+  trailer        Trailer?   @relation(fields: [trailerId], references: [id])
+  receipts       Receipt[]
+
+  @@unique([companyId, loadNumber])
+  @@index([companyId, pickupDate])
+  @@index([companyId, status])
+}
+
+model Expense {
+  id              String          @id @default(cuid())
+  companyId       String
+  truckId         String?
+  date            DateTime
+  vendor          String
+  category        ExpenseCategory
+  amountCents     Int
+  paymentMethod   String?
+  taxDeductible   Boolean         @default(true)
+  notes           String?
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+
+  company         Company         @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  truck           Truck?          @relation(fields: [truckId], references: [id])
+  receipts        Receipt[]
+
+  @@index([companyId, date])
+  @@index([companyId, category])
+}
+
+model FuelEntry {
+  id              String   @id @default(cuid())
+  companyId       String
+  truckId         String?
+  date            DateTime
+  vendor          String
+  location        String?
+  gallons         Decimal  @db.Decimal(10, 3)
+  pricePerGallonCents Int
+  totalCostCents  Int
+  odometerMiles   Int
+  notes           String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  company         Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  truck           Truck?   @relation(fields: [truckId], references: [id])
+  receipts        Receipt[]
+
+  @@index([companyId, date])
+  @@index([companyId, odometerMiles])
+}
+
+model DefEntry {
+  id              String   @id @default(cuid())
+  companyId       String
+  truckId         String?
+  date            DateTime
+  vendor          String
+  location        String?
+  gallons         Decimal  @db.Decimal(10, 3)
+  pricePerGallonCents Int
+  totalCostCents  Int
+  odometerMiles   Int
+  notes           String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  company         Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  truck           Truck?   @relation(fields: [truckId], references: [id])
+  receipts        Receipt[]
+
+  @@index([companyId, date])
+  @@index([companyId, odometerMiles])
+}
+
+model Receipt {
+  id          String   @id @default(cuid())
+  companyId   String
+  loadId      String?
+  expenseId   String?
+  fuelEntryId String?
+  defEntryId  String?
+  date        DateTime
+  vendor      String?
+  amountCents Int?
+  category    ExpenseCategory?
+  fileName    String
+  fileKey     String
+  fileUrl     String?
+  mimeType    String?
+  month       Int
+  year        Int
+  notes       String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  company     Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  load        Load?    @relation(fields: [loadId], references: [id])
+  expense     Expense? @relation(fields: [expenseId], references: [id])
+  fuelEntry   FuelEntry? @relation(fields: [fuelEntryId], references: [id])
+  defEntry    DefEntry?  @relation(fields: [defEntryId], references: [id])
+
+  @@index([companyId, year, month])
+  @@index([companyId, date])
+  @@index([companyId, category])
+}
