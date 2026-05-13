@@ -8,10 +8,10 @@ export async function getDemoCompanyId() {
     update: {},
     create: {
       email,
-      name: "Demo Driver",
+      name: "Matt Wright",
       company: {
         create: {
-          name: "Demo Trucking Company"
+          name: "M Wright Logistics LLC"
         }
       }
     },
@@ -21,7 +21,7 @@ export async function getDemoCompanyId() {
   if (!user.company) {
     const company = await prisma.company.create({
       data: {
-        name: "Demo Trucking Company",
+        name: "M Wright Logistics LLC",
         ownerId: user.id
       }
     });
